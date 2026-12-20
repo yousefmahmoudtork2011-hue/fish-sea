@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Koi Pond Live Wallpaper</title>
+<meta name="claude:search" content="Top-down pixel-art koi pond with turquoise rippling water, lily pads and colorful koi fish. Fish gather and circle around your finger, chase food dropped with a double tap, and speed up with ripples to the beat of music. Resembles a koi pond live wallpaper.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#1ea2c4}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated;touch-action:none}
+#ui{position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;justify-content:center;padding:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+button,label{background:rgba(0,40,70,.45);color:#fff;border:2px solid rgba(255,255,255,.5);border-radius:24px;padding:10px 18px;font-size:16px;font-weight:700;cursor:pointer;font-family:system-ui,sans-serif}
+input{display:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui"><label>🎵 شغّل أغنية<input type="file" id="f" accept="audio/*"></label><button id="m">🎤 مايك</button></div>
+<audio id="a"></audio>
+<script>
+const S=2,K=1.5,cv=document.getElementById('c'),ctx=cv.getContext('2d'),off=document.createElement('canvas'),oc=off.getContext('2d');
+let lw,lh,img,fish=[],pads=[],foods=[],rip=[],ptr=null,energy=0,beat=0,prev=0,an=null,data=null,actx=null,lastTap=0,lastX=0,lastY=0;
+const PAL=[{b:'#f4f1ea',p:['#e0382e','#e0382e','#f08a2a']},{b:'#ee7a1c',p:['#f7a64d','#fbd08a']},{b:'#f5c02b',p:['#ffe27a','#f08a2a']},{b:'#1a1a22',p:['#f2b81f','#f2b81f']},{b:'#8896aa',p:['#d8382e','#e8eef5']},{b:'#f4f1ea',p:['#d8382e','#1a1a22']}];
+function mk(i){const pal=PAL[i%PAL.length],L=Math.min(lw,lh)*(.15+Math.random()*.06),N=12,x=Math.random()*lw,y=Math.random()*lh,th=Math.random()*6.28,p=[],pt=[];
+for(let j=0;j<N;j++)p.push({x:x-Math.cos(th)*j*L/N,y:y-Math.sin(th)*j*L/N});
+for(let k=0;k<4;k++)pt.push({i:1+(Math.random()*7|0),o:(Math.random()-.5)*.5,r:.5+Math.random()*.6,c:pal.p[Math.random()*pal.p.length|0]});
+return{p,th,v:.5,L,N,R:L*.15,pal,pt,w:Math.random()*100,boost:0,ph:Math.random()*6}}
+function rs(){lw=Math.ceil(innerWidth/S);lh=Math.ceil(innerHeight/S);cv.width=lw;cv.height=lh;off.width=Math.ceil(lw/4);off.height=Math.ceil(lh/4);img=oc.createImageData(off.width,off.height);
+if(!fish.length){for(let i=0;i<12;i++)fish.push(mk(i));for(let i=0;i<4;i++)pads.push({x:Math.random()*lw,y:Math.random()*lh,r:lw*.03+Math.random()*lw*.015,a:Math.random()*6.28,ph:Math.random()*9})}}
+addEventListener('resize',rs);rs();
+function pt(e){return{x:e.clientX/S,y:e.clientY/S}}
+cv.addEventListener('pointerdown',e=>{const q=pt(e),n=Date.now();rip.push({x:q.x,y:q.y,r:0});
+if(n-lastTap<350&&Math.hypot(q.x-lastX,q.y-lastY)<40*K){for(let i=0;i<9;i++)foods.push({x:q.x+(Math.random()-.5)*75,y:q.y+(Math.random()-.5)*75,life:900});ptr=null;lastTap=0;return}
+lastTap=n;lastX=q.x;lastY=q.y;ptr=q});
+cv.addEventListener('pointermove',e=>{if(ptr){const q=pt(e);ptr.x=q.x;ptr.y=q.y}});
+addEventListener('pointerup',()=>ptr=null);
+function setup(){if(!actx){actx=new(window.AudioContext||window.webkitAudioContext)();an=actx.createAnalyser();an.fftSize=256;data=new Uint8Array(an.frequencyBinCount)}if(actx.state==='suspended')actx.resume()}
+const au=document.getElementById('a');let src=null;
+document.getElementById('f').onchange=e=>{const fl=e.target.files[0];if(!fl)return;setup();au.src=URL.createObjectURL(fl);if(!src){src=actx.createMediaElementSource(au);src.connect(an);an.connect(actx.destination)}au.play()};
+document.getElementById('m').onclick=async()=>{try{setup();const st=await navigator.mediaDevices.getUserMedia({audio:true});actx.createMediaStreamSource(st).connect(an)}catch(e){alert('المايك مش متاح')}};
+function audio(){if(!an)return;an.getByteFrequencyData(data);let s=0;for(let i=0;i<14;i++)s+=data[i];const e=s/14/255;beat=Math.max(0,e-prev);prev=e;energy=energy*.85+e*.15;
+if(beat>.05){for(const f of fish)f.boost=1;for(let i=0;i<2;i++)rip.push({x:Math.random()*lw,y:Math.random()*lh,r:0})}}
+function caustic(t){const d=img.data,w=off.width,h=off.height,sp=t*.0006*(1+energy*2);let k=0;
+for(let y=0;y<h;y++)for(let x=0;x<w;x++){const X=x*.15,Y=y*.15,a=Math.sin(X*1.7+Math.sin(Y*1.3+sp*3)*1.6+sp*2),b=Math.sin(Y*1.9+Math.sin(X*1.1-sp*3)*1.6-sp*2),m=Math.min(Math.abs(a),Math.abs(b)),l=m<.12?(1-m/.12):0,band=.5+.5*Math.sin(Y*.9+Math.sin(X*.5+sp)*2.5),g=l*(160+energy*100);
+d[k++]=Math.min(255,30+band*22+g);d[k++]=Math.min(255,162+band*36+g);d[k++]=Math.min(255,196+band*24+g*.6);d[k++]=255}
+oc.putImageData(img,0,0)}
+function wrap(a){while(a>Math.PI)a-=6.28318;while(a<-Math.PI)a+=6.28318;return a}
+function upd(f,t){const h=f.p[0];let des=null,spd=(.45+f.w%1*.2)*K;
+if(ptr){const dx=ptr.x-h.x,dy=ptr.y-h.y,d=Math.hypot(dx,dy);des=Math.atan2(dy,dx)+(d<f.L*.9?1.2:0);spd=1.1*K}
+else if(foods.length){let b=null,bd=1e9;for(const o of foods){const d=Math.hypot(o.x-h.x,o.y-h.y);if(d<bd){bd=d;b=o}}
+if(bd<lw*.6){des=Math.atan2(b.y-h.y,b.x-h.x);spd=K;if(bd<f.R*1.5){foods.splice(foods.indexOf(b),1);rip.push({x:b.x,y:b.y,r:0})}}}
+if(des===null){f.th+=Math.sin(t*.0009*(1+f.w%1)+f.w)*.025;des=f.th}
+const m=f.L*.6;if(h.x<m||h.x>lw-m||h.y<m||h.y>lh-m){des=Math.atan2(lh/2-h.y,lw/2-h.x);spd=.7*K}
+f.th+=Math.max(-.07,Math.min(.07,wrap(des-f.th)));f.boost*=.95;
+f.v+=(spd*(1+f.boost*.8+energy)-f.v)*.05;
+h.x+=Math.cos(f.th)*f.v;h.y+=Math.sin(f.th)*f.v;const sp=f.L/f.N;
+for(let i=1;i<f.N;i++){const a=f.p[i-1],b=f.p[i];let dx=b.x-a.x,dy=b.y-a.y;const d=Math.hypot(dx,dy)||1;b.x=a.x+dx/d*sp;b.y=a.y+dy/d*sp}}
+function circ(x,y,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,Math.max(.5,r),0,6.283);ctx.fill()}
+function rad(f,i){return f.R*Math.sin(Math.PI*(i+1.2)/(f.N+1.5))*(1-i/f.N*.3)+.6}
+function dirAt(f,i){const a=f.p[Math.max(0,i-1)],b=f.p[Math.min(f.N-1,i+1)];return Math.atan2(a.y-b.y,a.x-b.x)}
+function shadow(f){ctx.fillStyle='rgba(0,50,90,.22)';for(let i=0;i<f.N;i++){ctx.beginPath();ctx.arc(f.p[i].x+2*K,f.p[i].y+3*K,rad(f,i),0,6.283);ctx.fill()}}
+function body(f,t){const N=f.N,e=f.p[N-1],da=dirAt(f,N-1),sw=Math.sin(t*.012*(f.v+.5)+f.ph)*.5,tl=f.L*.38;
+ctx.fillStyle=f.pal.b;ctx.globalAlpha=.85;ctx.beginPath();ctx.moveTo(e.x,e.y);
+ctx.lineTo(e.x+Math.cos(da+sw+.45)*tl,e.y+Math.sin(da+sw+.45)*tl);ctx.lineTo(e.x+Math.cos(da+sw-.45)*tl,e.y+Math.sin(da+sw-.45)*tl);ctx.fill();
+for(const s of[-1,1]){const q=f.p[2],a=dirAt(f,2)+s*(1.1+Math.sin(t*.01+f.ph)*.2);ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(q.x+Math.cos(a)*f.R*2.2,q.y+Math.sin(a)*f.R*2.2);ctx.lineTo(q.x+Math.cos(a+s*.5)*f.R*1.2,q.y+Math.sin(a+s*.5)*f.R*1.2);ctx.fill()}
+ctx.globalAlpha=1;for(let i=N-1;i>=0;i--)circ(f.p[i].x,f.p[i].y,rad(f,i)+.9*K,'rgba(15,45,75,.75)');for(let i=N-1;i>=0;i--)circ(f.p[i].x,f.p[i].y,rad(f,i),f.pal.b);
+for(const p of f.pt){const q=f.p[p.i],a=dirAt(f,p.i)+1.5708;circ(q.x+Math.cos(a)*p.o*f.R*2,q.y+Math.sin(a)*p.o*f.R*2,f.R*p.r,p.c)}
+const h=f.p[0],a=f.th+1.5708;for(const s of[-1,1])circ(h.x+Math.cos(f.th)*f.R*.5+Math.cos(a)*s*f.R*.55,h.y+Math.sin(f.th)*f.R*.5+Math.sin(a)*s*f.R*.55,1.1*K,'#111')}
+function pad(p,t){const x=p.x+Math.sin(t*.0003+p.ph)*3*K,y=p.y+Math.cos(t*.00025+p.ph)*3*K;
+ctx.fillStyle='rgba(0,50,90,.22)';ctx.beginPath();ctx.arc(x+2*K,y+3*K,p.r,0,6.283);ctx.fill();
+ctx.fillStyle='#3f9a3b';ctx.strokeStyle='#2a6a2a';ctx.lineWidth=K;ctx.beginPath();ctx.moveTo(x,y);ctx.arc(x,y,p.r,p.a+.35,p.a+6.28-.35);ctx.closePath();ctx.fill();ctx.stroke();
+circ(x+p.r*.25,y-p.r*.2,p.r*.18,'#f5a3bd')}
+function draw(t){audio();caustic(t);ctx.imageSmoothingEnabled=true;ctx.drawImage(off,0,0,lw,lh);
+for(const f of fish)upd(f,t);
+for(const f of fish)shadow(f);
+for(const o of foods){o.life--;circ(o.x,o.y,2.2*K,'#c98b3c');circ(o.x-.6*K,o.y-.6*K,K,'#f2c27a')}
+foods=foods.filter(o=>o.life>0);
+for(const f of fish)body(f,t);
+for(const p of pads)pad(p,t);
+ctx.lineWidth=K;for(let i=rip.length-1;i>=0;i--){const r=rip[i];r.r+=1.2*K;ctx.strokeStyle=`rgba(255,255,255,${Math.max(0,.7-r.r/(60*K))})`;ctx.beginPath();ctx.arc(r.x,r.y,r.r,0,6.283);ctx.stroke();if(r.r>60*K)rip.splice(i,1)}
+requestAnimationFrame(draw)}
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
